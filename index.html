@@ -928,12 +928,12 @@ function openPanel(title,sub,items){openedAt=performance.now();panelOpen=true;re
 function scene_(text,secs,done){busy=true;release();for(const k in keys)keys[k]=false;P.u=P.v=P.r=0;const f=$('fade');$('ftext').textContent=text;f.classList.add('on');setTimeout(()=>{done();saveLife();f.classList.remove('on');busy=false},secs*1000)}
 function service(p){
  const money='You have ₹'+cash.toLocaleString('en-IN');
- if(p.id=='food'){const eat=(t,f,n,txt)=>scene_(t,1.8,()=>{life.food=Math.min(100,life.food+f);life.nrg=Math.min(100,life.nrg+n);say(txt,2.4);chime()});
+ if(p.id=='food'){const eat=(t,f,n,txt)=>scene_(t,1.8,()=>{life.food=Math.min(100,life.food+f);mis('eat');life.nrg=Math.min(100,life.nrg+n);say(txt,2.4);chime()});
   openPanel(p.name,money,[['🍛 Full thali',150,()=>eat('Eating a hot thali…',75,8,'That was tasty!')],['🫓 Paratha and curd',80,()=>eat('Eating parathas…',45,4,'Feeling better')],['☕ Masala chai',20,()=>eat('Sipping chai…',6,18,'Chai woke you up')],['🥤 Cold lassi',40,()=>eat('Drinking lassi…',18,10,'Refreshing!')]]);
   if(ride&&ride.tea&&!ride.stopped&&p.name!='Chai Point'){ride.stopped=true;cash+=200;save();say('Passenger enjoyed the tea break +₹200',3)}}
  else if(p.id=='fuel'){const need=Math.ceil((100-life.fuel)*8),items=[];if(need>0)items.push(['⛽ Fill the tank',need,()=>scene_('Filling fuel…',1.5,()=>{life.fuel=100;P.nitro=100;say('Tank full',2);chime()})]);items.push(['⛽ Add ₹200 fuel',200,()=>{life.fuel=Math.min(100,life.fuel+25);say('Fuel added',2)}]);
   if(P.car&&P.car.hp<100)items.push(['🔧 Repair car',300,()=>scene_('Repairing the car…',1.8,()=>{if(P.car)P.car.hp=100;say('Car repaired',2)})]);items.push(['🚀 Refill nitro',100,()=>{P.nitro=100;say('Nitro full',2)}]);openPanel(p.name,money,items)}
- else{const sleep=(deluxe)=>scene_(deluxe?'🛏 Deluxe suite at '+p.name+'… dinner, then a deep sleep':'🛏 Sleeping at '+p.name+'…',3.2,()=>{life.tod=7;life.nrg=100;life.food=deluxe?100:Math.max(35,life.food-15);if(deluxe&&P.car)P.car.hp=100;heat=0;wet=false;applyMode();say('Good morning! It is 7:00',3);chime()});
+ else{const sleep=(deluxe)=>scene_(deluxe?'🛏 Deluxe suite at '+p.name+'… dinner, then a deep sleep':'🛏 Sleeping at '+p.name+'…',3.2,()=>{mis('sleep');life.tod=7;life.nrg=100;life.food=deluxe?100:Math.max(35,life.food-15);if(deluxe&&P.car)P.car.hp=100;heat=0;wet=false;applyMode();say('Good morning! It is 7:00',3);chime()});
   openPanel(p.name,money,[['🛏 Standard room (sleep till morning)',600,()=>sleep(false)],['👑 Deluxe suite with dinner and car service',1800,()=>sleep(true)],['🛋 Short rest in the lobby',100,()=>scene_('Resting…',1.5,()=>{life.nrg=Math.min(100,life.nrg+30);say('Rested a little',2)})]])}
 }
 
@@ -949,6 +949,12 @@ function goPlace(p){if(race)quitRace(true);const city=p.z<=SIZE+RW;let x,z,yaw=0
  giveCar(x,z,yaw);say(p.name,2)}
 const nearest=id=>places.filter(p=>p.id==id).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
 const resort=places.find(p=>p.name=='Hill View Resort');
+const MIS=[['race','Finish a street race',500],['ride','Drop one passenger',400],['eat','Eat or drink at a stop',200],['sleep','Sleep at a hotel',300]];
+function misState(){const day=new Date().toDateString();let m=null;try{m=JSON.parse(localStorage.getItem('apexCityMis'))}catch(e){}return m&&m.day===day?m:{day,done:[]}}
+function mis(k){const m=misState(),q=MIS.find(x=>x[0]===k);if(m.done.includes(k))return;m.done.push(k);try{localStorage.setItem('apexCityMis',JSON.stringify(m))}catch(e){return}cash+=q[2];save();setTimeout(()=>say('✅ Mission done: '+q[1]+' +₹'+q[2],3),2600)}
+function missions(){const m=misState();openPanel("Today's missions",MIS.map(q=>(m.done.includes(q[0])?'✅ ':'⬜ ')+q[1]+' · ₹'+q[2]).join('\n')+'\nMissions reset every day.',[])}
+let music=0,note=0;const TUNE=[220,277,330,440,330,277,196,247,294,392,294,247,175,220,262,349,262,220,196,247,294,392,370,294];
+function toggleMusic(){if(music){clearInterval(music);music=0;say('Music off',1.5);return}music=setInterval(()=>{if(document.hidden||panelOpen)return;const f=TUNE[note%TUNE.length];beep(f,.5,.035,'triangle');if(note%6==0)beep(f/2,1.4,.05,'sine');note++},280);say('Music on',1.5)}
 const saveGar=()=>{try{localStorage.setItem('apexCityGar',JSON.stringify(gar))}catch(e){}};
 function garage(){
  const items=[],again=()=>setTimeout(garage,50);
@@ -959,6 +965,7 @@ function garage(){
 function activities(){
  openPanel('Activities','Money ₹'+cash.toLocaleString('en-IN'),[
  ['🔧 Car garage: colours and speed',null,garage],
+ ['🎯 Daily missions',null,()=>setTimeout(missions,50)],['🎵 Music on / off',null,toggleMusic],
  race?['🏳 Quit the race',null,()=>quitRace()]:['🏁 Street race (go to the start line)',null,()=>{giveCar(RS[0][0]+LANE,RS[0][1],0);nav=null;say('Tap START RACE',2.5)}],
  ['🛣 Long drive to Hill View (start at highway)',null,()=>{if(race)quitRace(true);giveCar(HX+LANE,H0-40,0);nav={x:resort.x,z:resort.z,name:'Hill View Resort'};say('Drive north. Dhaba, fuel and resort ahead',3.5)}],
  ['🚕 Find a passenger',null,()=>{const q=fares.slice().sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];if(ride)say('Drop your current passenger first',2.5);else if(q){nav={x:q.x,z:q.z,name:'Passenger waiting'};say('Follow the yellow dot. Stop beside the passenger',3.5)}}],
@@ -990,7 +997,7 @@ function stepRides(dt){
  else if(ride){ride.t+=dt;ride.next-=dt;const spd=Math.hypot(P.u,P.v);
   if(Math.abs(P.ay)>9)ride.comfort=Math.max(0,ride.comfort-dt*5);
   if(ride.next<0){ride.next=18+Math.random()*15;bubble(ride.name+': '+(ride.comfort<55?'Slow down! I feel sick.':spd>33?'Wow, too fast!':ride.long?pick(['What a lovely drive.','Look at those windmills!','Shall we stop at a dhaba?']):pick(SAY)))}
-  if(slow&&Math.hypot(P.x-ride.dest.x,P.z-ride.dest.z)<12){const tip=Math.round(ride.fare*.35*ride.comfort/100/10)*10;cash+=ride.fare+tip;save();chime();say('Fare ₹'+ride.fare+' + tip ₹'+tip,3.5);bubble(ride.name+': '+(ride.comfort>70?'Great ride, thank you!':'We made it… finally.'),3.5);
+  if(slow&&Math.hypot(P.x-ride.dest.x,P.z-ride.dest.z)<12){const tip=Math.round(ride.fare*.35*ride.comfort/100/10)*10;cash+=ride.fare+tip;mis('ride');save();chime();say('Fare ₹'+ride.fare+' + tip ₹'+tip,3.5);bubble(ride.name+': '+(ride.comfort>70?'Great ride, thank you!':'We made it… finally.'),3.5);
    const o=addPerson(P.x+Math.cos(P.yaw)*2.6,P.z-Math.sin(P.yaw)*2.6,P.yaw+1.57,null,0);leaving.push({o,t:5});dropBeacon.visible=false;const was=ride.at;ride=null;newFare(was=='resort'?'resort':was=='long'?'long':undefined)}}
  for(let i=leaving.length-1;i>=0;i--){const l=leaving[i];l.t-=dt;const g=l.o.g;g.position.x+=Math.sin(g.rotation.y)*1.2*dt;g.position.z+=Math.cos(g.rotation.y)*1.2*dt;l.walk=true;if(l.t<0){removePerson(l.o);leaving.splice(i,1)}}
  if(bubbleT>0){bubbleT-=dt;if(bubbleT<=0)$('bubble').style.display='none'}
@@ -1036,7 +1043,7 @@ function stepRace(dt){
   if(r.s>=LEN){if(!r.done)r.done=race.t;target=0}
   r.v+=clamp(target-r.v,-22*dt,(9+(r.vmax-30)*.5)*dt);r.s=Math.min(LEN,r.s+Math.max(0,r.v)*dt);r.o.v=r.v;r.o.ox*=1-dt*1.1;r.o.oz*=1-dt*1.1;placeRival(r);for(const w of r.o.wheels)w.spin.rotation.x+=r.v*dt/.37}
  if(!race.over&&Math.hypot(P.x-RS[race.cp][0],P.z-RS[race.cp][1])<14){
-  if(race.cp==RS.length-1){const place=rank();race.over=true;race.place=place;const prize=[3000,1500,700,0][place-1];cash+=prize;save();chime();const t=race.t.toFixed(1);let best=0;try{best=+localStorage.getItem('apexCityBest')||0}catch(e){}const rec=!best||race.t<best;if(rec){best=race.t;try{localStorage.setItem('apexCityBest',best)}catch(e){}}const bt=rec?' · ⭐ NEW BEST':' · best '+best.toFixed(1)+' s';cpA.visible=cpB.visible=false;
+  if(race.cp==RS.length-1){const place=rank();race.over=true;race.place=place;const prize=[3000,1500,700,0][place-1];cash+=prize;mis('race');save();chime();const t=race.t.toFixed(1);let best=0;try{best=+localStorage.getItem('apexCityBest')||0}catch(e){}const rec=!best||race.t<best;if(rec){best=race.t;try{localStorage.setItem('apexCityBest',best)}catch(e){}}const bt=rec?' · ⭐ NEW BEST':' · best '+best.toFixed(1)+' s';cpA.visible=cpB.visible=false;
    setTimeout(()=>{if(race&&race.over){quitRace(true);openPanel(place==1?'🏆 You won!':'Finished '+['1st','2nd','3rd','4th'][place-1],'Time '+t+' s'+bt+' · prize ₹'+prize.toLocaleString('en-IN'),[['🔁 Race again',null,startRace]])}},1500);say('FINISH!',1.4)}
   else{race.cp++;moveCps();beep(1200,.12,.12)}}
 }
