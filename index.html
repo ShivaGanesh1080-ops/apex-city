@@ -329,6 +329,8 @@ const paints={};const paintM=c=>paints[c]||(paints[c]=new T.MeshPhysicalMaterial
 const plates=['AC 01 AX 2026','AC 07 CT 4411','AC 12 MD 9083','AC 22 RK 1207'].map(t=>new T.MeshStandardMaterial({map:tex(256,64,g=>{g.fillStyle='#f2f2ee';g.fillRect(0,0,256,64);g.strokeStyle='#111';g.lineWidth=4;g.strokeRect(3,3,250,58);g.fillStyle='#111';g.font='bold 30px monospace';g.textAlign='center';g.fillText(t,128,43)}),roughness:.5}));
 const plateG=new T.PlaneGeometry(.58,.15);
 const redM=new T.MeshBasicMaterial({color:0xff2020}),blueM=new T.MeshBasicMaterial({color:0x2050ff});
+const gar={lvl:0,col:0xb30f14,own:[0xb30f14]};try{Object.assign(gar,JSON.parse(localStorage.getItem('apexCityGar'))||{})}catch(e){}
+let carPaint=null;
 const SPEC={sedan:{m:1350,pw:1,grip:1.08,name:'Sedan'},sports:{m:1250,pw:1.35,grip:1.2,name:'Sports car'},suv:{m:1900,pw:1.15,grip:.98,name:'SUV'}};
 const cars=[];
 function makeCar(kind,color,mode){
@@ -450,7 +452,7 @@ function buildCar(gltf){
  const front=part('WheelFrontL').getCenter(V()).z>part('WheelRearL').getCenter(V()).z,fix=new T.Matrix4(),size=box.getSize(V()),sc=4.6/size.z,mid=box.getCenter(V());
  fix.makeRotationY(front?0:Math.PI).multiply(new T.Matrix4().makeScale(sc,sc,sc)).multiply(new T.Matrix4().makeTranslation(-mid.x,-box.min.y,-mid.z));
  Object.values(sets).forEach(s=>Object.values(s).forEach(v=>v.list.forEach(g=>g.applyMatrix4(fix))));
- const paint=new T.MeshPhysicalMaterial({color:0xb30f14,metalness:.6,roughness:.26,clearcoat:1,clearcoatRoughness:.04});
+ carPaint=new T.MeshPhysicalMaterial({color:gar.col,metalness:.6,roughness:.26,clearcoat:1,clearcoatRoughness:.04});const paint=carPaint;
  const glass=new T.MeshStandardMaterial({color:0x1b2a36,metalness:.9,roughness:.03,transparent:true,opacity:.5,depthWrite:false});
  let brake=null;
  const matFor=(name,m)=>{if(/Paint 1/.test(name))return paint;if(name=='Glass')return glass;m.side=T.DoubleSide;if(name=='Brakelight'){brake=m;m.emissive.set(0xff1500)}if(name=='Headlight'){m.emissive.set(0xcfe4ff)}if(name=='Rim2'||name=='Mirror'){m.metalness=1;m.color.set(0xd5d9df)}return m};
@@ -607,7 +609,7 @@ function drive(h,I){
  let F=P.shift>0||rpm>7200?0:P.thr*power*trq*GR[P.gear]*FD*.86/WR;F=Math.min(F,mu*Nr*.92);if(rev&&P.u>-11)F=-M_*3.2;
  const dir=Math.sign(P.u),used=clamp(Math.abs(F)/(mu*Nr),0,1);
  let Fx=F-dir*brk*mu*M_*G*.92-.45*P.u*Math.abs(P.u)-dir*Math.min(1,Math.abs(P.u))*200;if(I.hb)Fx-=dir*Math.min(1,Math.abs(P.u))*M_*2;
- P.boost=!!(I.nitro&&thr&&P.nitro>1&&life.fuel>0);P.nitro=clamp(P.nitro+(P.boost?-24:4)*h,0,100);if(P.boost)Fx+=M_*6.5;
+ P.boost=!!(I.nitro&&thr&&P.nitro>1&&life.fuel>0);P.nitro=clamp(P.nitro+(P.boost?-24:4)*h,0,100);if(P.boost)Fx+=M_*6.5;if(thr&&gar.lvl&&life.fuel>0)Fx+=M_*.8*gar.lvl;
  const den=Math.max(Math.abs(P.u),4),fw=P.u>=0?1:-1,af=Math.atan2(P.v+A*P.r,den)-P.steer*fw,ar=Math.atan2(P.v-Bb*P.r,den);
  const Ff=-mu*Nf*Math.tanh(9*af),Fr=-mu*1.08*(I.hb?.42:1)*Math.sqrt(1-used*used*.45)*Nr*Math.tanh(10.5*ar);
  const du=(Fx-Ff*Math.sin(P.steer)*fw)/M_+P.v*P.r,dv=(Ff*Math.cos(P.steer)+Fr)/M_-P.u*P.r,drr=(A*Ff*Math.cos(P.steer)-Bb*Fr)/(M_*1.7)-P.r*(I.hb?.25:.8);
@@ -947,8 +949,16 @@ function goPlace(p){if(race)quitRace(true);const city=p.z<=SIZE+RW;let x,z,yaw=0
  giveCar(x,z,yaw);say(p.name,2)}
 const nearest=id=>places.filter(p=>p.id==id).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
 const resort=places.find(p=>p.name=='Hill View Resort');
+const saveGar=()=>{try{localStorage.setItem('apexCityGar',JSON.stringify(gar))}catch(e){}};
+function garage(){
+ const items=[],again=()=>setTimeout(garage,50);
+ if(gar.lvl<3){const n=gar.lvl+1;items.push(['⚡ Speed upgrade level '+n,[2000,4000,7000][gar.lvl],()=>{gar.lvl=n;saveGar();say('Engine upgraded to level '+n,2);chime();again()}])}
+ for(const[name,c]of[['Red',0xb30f14],['Blue',0x1450c8],['Black',0x0c0c0e],['White',0xe8e8ea],['Yellow',0xe0a800],['Green',0x0f7a3a]]){if(c===gar.col)continue;const has=gar.own.includes(c);
+  items.push(['🎨 '+name+' paint'+(has?' (owned)':''),has?null:500,()=>{if(!has)gar.own.push(c);gar.col=c;if(carPaint)carPaint.color.setHex(c);saveGar();say(name+' paint on your sports car',2);again()}])}
+ openPanel('Car garage','Money ₹'+cash.toLocaleString('en-IN')+' · Speed level '+gar.lvl+'/3',items)}
 function activities(){
  openPanel('Activities','Money ₹'+cash.toLocaleString('en-IN'),[
+ ['🔧 Car garage: colours and speed',null,garage],
  race?['🏳 Quit the race',null,()=>quitRace()]:['🏁 Street race (go to the start line)',null,()=>{giveCar(RS[0][0]+LANE,RS[0][1],0);nav=null;say('Tap START RACE',2.5)}],
  ['🛣 Long drive to Hill View (start at highway)',null,()=>{if(race)quitRace(true);giveCar(HX+LANE,H0-40,0);nav={x:resort.x,z:resort.z,name:'Hill View Resort'};say('Drive north. Dhaba, fuel and resort ahead',3.5)}],
  ['🚕 Find a passenger',null,()=>{const q=fares.slice().sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];if(ride)say('Drop your current passenger first',2.5);else if(q){nav={x:q.x,z:q.z,name:'Passenger waiting'};say('Follow the yellow dot. Stop beside the passenger',3.5)}}],
